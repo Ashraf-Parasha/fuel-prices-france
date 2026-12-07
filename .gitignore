@@ -1,0 +1,6 @@
+data/raw_prices/
+data/raw_stations/
+__pycache__/
+report/*.aux
+report/*.log
+report/*.out

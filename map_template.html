@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B1426">
+<title>Fuel prices in France · interactive map</title>
+<style>__LEAFLET_CSS__</style>
+<style>__STYLE_CSS__</style>
+<script>__LEAFLET_JS__</script>
+<script>__STYLE_JS__</script>
+</head>
+<body>
+<header class="bandeau">
+  <div class="titres">
+    <div class="surtitre">Pump prices · Metropolitan France</div>
+    <h1>Where is fuel cheapest?</h1>
+    <p class="chapo">Prices displayed by <span id="nStations"></span> filling stations, official reading of
+      <span id="date"></span>. Hover over the map to read a price, click for the details of a station or a département.</p>
+  </div>
+  <div class="chiffres">
+    <div class="chiffre"><div class="val" id="natMean"></div><div class="lib">mean price per litre, <span id="fuelLabel"></span></div></div>
+    <div class="chiffre"><div class="val" id="tankGap"></div><div class="lib">difference on a 50&nbsp;L tank between the extreme départements</div></div>
+  </div>
+</header>
+
+<main class="grille">
+  <aside class="colonne gauche" aria-label="Settings and legend">
+    <div class="recherche">
+      <input id="searchBox" type="search" placeholder="Town or département…" autocomplete="off" aria-label="Search">
+      <div class="suggestions" id="suggestions"></div>
+    </div>
+
+    <details class="bloc" open>
+      <summary><span class="num">1</span><span class="t">Settings</span><span class="resume" id="settingsSummary"></span></summary>
+      <div class="corps">
+        <h3>Fuel</h3>
+        <div class="pastilles" id="fuelChoice"></div>
+        <h3>Display</h3>
+        <div class="segments" id="viewChoice">
+          <button data-v="stations" class="actif">Stations</button>
+          <button data-v="departements">Départements</button>
+        </div>
+        <h3>Station types</h3>
+        <div class="cases" id="typeChoice"></div>
+      </div>
+    </details>
+
+    <details class="bloc" open>
+      <summary><span class="num">2</span><span class="t">Legend</span></summary>
+      <div class="corps">
+        <div class="legende" id="legend"></div>
+        <div class="note" id="legendNote"></div>
+      </div>
+    </details>
+
+    <details class="bloc">
+      <summary><span class="num">3</span><span class="t">How to read the map</span></summary>
+      <div class="corps lecture">
+        <p><b>Each dot is a station.</b> Its colour places its price relative to all stations in France for
+          the selected fuel: teal for the cheapest, grey around the median, brick red for the most expensive.</p>
+        <p><b>The "Départements" view</b> colours each département by the mean price of its displayed stations.
+          Unticking a station type recomputes the means and the ranking.</p>
+        <p><b>The differences are real but modest:</b> a few cents per litre, i.e. around ten euros on a full
+          tank between the extreme départements. Supermarkets pull prices down, motorways push them up.</p>
+      </div>
+    </details>
+  </aside>
+
+  <section class="cadre-carte"><div id="carte" aria-label="Map of fuel prices"></div></section>
+
+  <aside class="colonne droite" aria-label="Rankings">
+    <details class="bloc" open>
+      <summary><span class="num">4</span><span class="t">Ranking of départements</span></summary>
+      <div class="corps">
+        <div class="sous" id="rankingSubtitle"></div>
+        <h3>Cheapest</h3>
+        <table class="classement" id="top"></table>
+        <h3>Most expensive</h3>
+        <table class="classement" id="bottom"></table>
+        <div class="note">Départements with at least 20 stations selling this fuel.
+          Click on a row to centre the map.</div>
+      </div>
+    </details>
+    <details class="bloc" open>
+      <summary><span class="num">5</span><span class="t">By station type</span></summary>
+      <div class="corps">
+        <table class="classement" id="byType" style="margin-top:8px"></table>
+        <div class="note">Mean price per litre across France.</div>
+      </div>
+    </details>
+  </aside>
+</main>
+
+<footer class="pied">
+  <span><b>Sources</b> · Prices: official prix-carburants.gouv.fr feed (French Ministry of the Economy, open licence), reading of <span id="date2"></span></span>
+  <span>Outlines: france-geojson</span><span>Basemap: © OpenStreetMap, © CARTO</span>
+</footer>
+
+<script>
+const STATIONS = __STATIONS__;   // [lat, lon, type, brand, town, address, dept., price×6]
+const DEPTS = __DEPTS__;
+const FUELS = __FUELS__;
+const TYPES = __TYPES__;
+const DATE = "__DATE__";
+// Validated diverging palette: teal (cheaper) → grey (median) → brick red (more expensive)
+const COLOURS = ["#0B6E69","#2A9D8F","#7CC6BB","#B3B8BF","#EEA05A","#D9663A","#A8341C"];
+const DEPT_NAMES = Object.fromEntries(DEPTS.features.map(f => [f.properties.code, f.properties.nom]));
+
+const state = { fuel: 0, view: "stations", types: new Set([0, 1, 2, 3]) };
+const num = Ash.num, eur = x => "€" + num(x, 3);
+const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
+const day = new Date(DATE).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+document.getElementById("date").textContent = document.getElementById("date2").textContent = day;
+document.getElementById("nStations").textContent = STATIONS.length.toLocaleString("en-GB");
+
+const map = Ash.map("carte", DEPTS, "Prices: prix-carburants.gouv.fr");
+const renderer = L.canvas({ padding: 0.4, tolerance: 3 });
+const stationLayer = L.layerGroup().addTo(map);
+let deptLayer = null, breaks = [], deptMean = {};
+
+const classOf = p => { let k = 0; while (k < breaks.length && p > breaks[k]) k++; return k; };
+const col = () => 7 + state.fuel;
+const radius = () => { const z = map.getZoom(); return z >= 11 ? 7 : z >= 9 ? 5 : z >= 7.5 ? 3.8 : 2.9; };
+
+const SMALL = new Set(["de", "du", "des", "la", "le", "les", "d", "l", "et", "à", "au", "aux", "en", "sur"]);
+const tidy = t => t.toLowerCase().replace(/[\p{L}]+/gu, (m, i) => i && SMALL.has(m) ? m : m[0].toUpperCase() + m.slice(1));
+
+function deptGap(s) {
+  const m = deptMean[s[6]];
+  if (!m) return "";
+  const e = 100 * (s[col()] - m[0]), cls = e < -0.5 ? "moins" : e > 0.5 ? "plus" : "neutre";
+  return `<span class="etiquette ${cls}">${e > 0 ? "+" : e < 0 ? "−" : ""}${num(Math.abs(e))} c€</span>`;
+}
+
+function stationTooltip(s) {
+  return `<b>${s[3]}</b> <span class="doux">· ${s[4]}</span><br>
+    <span class="gros">${eur(s[col()])}</span> <span class="doux">${FUELS[state.fuel]}, per litre</span>`;
+}
+
+function stationPopup(s) {
+  const rows = FUELS.map((n, i) => s[7 + i] == null ? "" :
+    `<tr class="${i === state.fuel ? "choisi" : ""}"><td><span style="display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:7px;background:${i === state.fuel ? COLOURS[classOf(s[7 + i])] : "#E3E8EF"}"></span>${n}</td><td class="r">${eur(s[7 + i])}</td></tr>`).join("");
+  return `<div class="fenetre-tete"><div class="titre">${s[3]}</div>
+      <div class="doux">${tidy(s[5])}, ${s[4]} (${s[6]}) · ${TYPES[s[2]]}</div></div>
+    <div class="fenetre-corps"><table><tr class="entete"><td>Fuel</td><td class="r">Price per litre</td></tr>${rows}</table>
+      <div class="pied-fenetre">${FUELS[state.fuel]}: ${deptGap(s)} relative to the mean of
+      ${DEPT_NAMES[s[6]] ? "the " + DEPT_NAMES[s[6]] + " département" : "the département"}.</div></div>`;
+}
+
+const popupOptions = () => ({ autoPanPadding: [20, 20], maxWidth: 320 });
+
+function draw() {
+  const c = col();
+  const visible = STATIONS.filter(s => s[c] != null && state.types.has(s[2]));
+  const all = STATIONS.filter(s => s[c] != null).map(s => s[c]).sort((a, b) => a - b);
+
+  // Means by département
+  const byDept = {};
+  visible.forEach(s => (byDept[s[6]] = byDept[s[6]] || []).push(s[c]));
+  const means = Object.entries(byDept).map(([d, v]) => [d, mean(v), v.length]);
+  deptMean = Object.fromEntries(means.map(([d, m, n]) => [d, [m, n]]));
+  const ranked = means.filter(x => x[2] >= 20).sort((a, b) => a[1] - b[1]);
+  // Equal-count classes: over stations, or over département means in the "départements" view
+  const ref = state.view === "stations" ? all : means.map(x => x[1]).sort((a, b) => a - b);
+  breaks = [1, 2, 3, 4, 5, 6].map(k => ref[Math.floor(k * ref.length / 7)]);
+
+  // Legend and key figures
+  Ash.legend(document.getElementById("legend"), {
+    colours: COLOURS, unit: state.view === "stations" ? `${FUELS[state.fuel]}, price per litre in euros` : `${FUELS[state.fuel]}, mean price per litre by département, in euros`,
+    breaks: breaks.map(x => num(x, 2)),
+    poles: ["◀ cheaper", "more expensive ▶"], none: state.view === "departements" ? "no station displayed" : null });
+  document.getElementById("legendNote").textContent = state.view === "stations"
+    ? "Seven equal-count classes computed over all stations in France: each colour groups one seventh of the prices. Grey corresponds to prices close to the median."
+    : "Seven equal-count classes over the département means: each colour groups one seventh of the départements.";
+  const v = visible.map(s => s[c]);
+  document.getElementById("natMean").innerHTML = v.length ? `<small>€</small>${num(mean(v), 3)}` : "–";
+  document.getElementById("settingsSummary").textContent = `${FUELS[state.fuel]} · ${state.view === "stations" ? "stations" : "départements"}`;
+  document.getElementById("fuelLabel").textContent = `${FUELS[state.fuel]}, ${v.length.toLocaleString("en-GB")} stations`;
+  document.getElementById("tankGap").innerHTML = ranked.length > 1
+    ? `<small>€</small>${num(50 * (ranked[ranked.length - 1][1] - ranked[0][1]), 2)}` : "–";
+
+  // Stations: the most expensive drawn first, the cheapest on top
+  stationLayer.clearLayers();
+  if (state.view === "stations") {
+    const r = radius();
+    visible.sort((a, b) => b[c] - a[c]).forEach(s => {
+      const m = L.circleMarker([s[0], s[1]], { renderer, radius: r, weight: 0.8, color: "#FFFFFF",
+        fillColor: COLOURS[classOf(s[c])], fillOpacity: 0.95 });
+      m.bindTooltip(() => stationTooltip(s), { className: "bulle", direction: "top", offset: [0, -6], opacity: 1 })
+       .bindPopup(() => stationPopup(s), popupOptions())
+       .on("mouseover", () => m.setStyle({ radius: r + 3, weight: 2, color: "#0B1426" }))
+       .on("mouseout", () => m.setStyle({ radius: r, weight: 0.8, color: "#FFFFFF" }))
+       .addTo(stationLayer);
+    });
+  }
+
+  // Départements: filled in the "départements" view, plain outlines otherwise
+  if (deptLayer) map.removeLayer(deptLayer);
+  const deptStyle = f => { const m = deptMean[f.properties.code];
+    return state.view === "departements"
+      ? { color: "#FFFFFF", weight: 1, fillOpacity: m ? 0.92 : 1, fillColor: m ? COLOURS[classOf(m[0])] : "#C9CED6" }
+      : { color: "#8F9AAB", weight: 0.7, fill: false, interactive: false }; };
+  deptLayer = L.geoJSON(DEPTS, { style: deptStyle, renderer,
+    onEachFeature: (f, layer) => { if (state.view !== "departements") return;
+      const m = deptMean[f.properties.code], rk = ranked.findIndex(x => x[0] === f.properties.code);
+      const ord = n => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
+      layer.bindTooltip(`<b>${f.properties.nom}</b> <span class="doux">(${f.properties.code})</span><br>` +
+        (m ? `<span class="gros">${eur(m[0])}</span> <span class="doux">${FUELS[state.fuel]}, mean of ${m[1]} stations</span>` +
+             (rk >= 0 ? `<br><span class="doux">${ord(rk + 1)} cheapest out of ${ranked.length}</span>` : "")
+           : `<span class="doux">no station displayed for this fuel</span>`),
+        { className: "bulle", sticky: true, opacity: 1, direction: "top", offset: [0, -10] });
+      layer.on("mouseover", () => { layer.setStyle({ weight: 2.5, color: "#0B1426" }); layer.bringToFront(); })
+           .on("mouseout", () => deptLayer.resetStyle(layer))
+           .on("click", () => goToDept(f.properties.code));
+    } }).addTo(map);
+  if (state.view === "stations") deptLayer.bringToBack();
+
+  // Ranking panel
+  document.getElementById("rankingSubtitle").textContent = `${FUELS[state.fuel]}, mean price per litre`;
+  const lo = ranked.length ? ranked[0][1] : 0, hi = ranked.length ? ranked[ranked.length - 1][1] : 1;
+  const gauge = m => `<td class="jauge"><div class="jauge-fond"><span style="width:${8 + 92 * Math.min(1, Math.max(0, (m - lo) / (hi - lo || 1)))}%;background:${COLOURS[classOf(m)]}"></span></div></td>`;
+  const row = ([d, m], rank) => `<tr class="cliquable" data-dep="${d}"><td class="rang">${rank}</td>
+    <td>${DEPT_NAMES[d] || d}<span class="code">${d}</span></td>${gauge(m)}<td class="v">${eur(m)}</td></tr>`;
+  document.getElementById("top").innerHTML = ranked.slice(0, 5).map((x, i) => row(x, i + 1)).join("");
+  document.getElementById("bottom").innerHTML = ranked.slice(-5).reverse().map((x, i) => row(x, ranked.length - i)).join("");
+  const byType = TYPES.map((t, i) => [t, STATIONS.filter(s => s[2] === i && s[c] != null).map(s => s[c])])
+    .filter(([, a]) => a.length).map(([t, a]) => [t, mean(a)]).sort((a, b) => a[1] - b[1]);
+  document.getElementById("byType").innerHTML = byType.map(([t, m]) =>
+    `<tr><td>${t}</td>${gauge(m)}<td class="v">${eur(m)}</td></tr>`).join("");
+  document.querySelectorAll(".classement tr.cliquable").forEach(tr => tr.onclick = () => goToDept(tr.dataset.dep));
+}
+
+function goToDept(code) {
+  const f = DEPTS.features.find(x => x.properties.code === code);
+  if (f) Ash.goTo(map, L.geoJSON(f).getBounds());
+}
+
+// Controls
+document.getElementById("fuelChoice").innerHTML = FUELS.map((n, i) =>
+  `<button data-v="${i}" class="${i === 0 ? "actif" : ""}">${n}</button>`).join("");
+Ash.choice("fuelChoice", v => { state.fuel = +v; draw(); });
+Ash.choice("viewChoice", v => { state.view = v; draw(); });
+document.getElementById("typeChoice").innerHTML = TYPES.map((t, i) =>
+  `<label><input type="checkbox" data-i="${i}" checked>${t}
+   <span class="n">${STATIONS.filter(s => s[2] === i).length.toLocaleString("en-GB")}</span></label>`).join("");
+document.querySelectorAll("#typeChoice input").forEach(x => x.onchange = () => {
+  x.checked ? state.types.add(+x.dataset.i) : state.types.delete(+x.dataset.i); draw(); });
+
+// Search: towns (centre of their stations) and départements
+const towns = {};
+STATIONS.forEach(s => { const k = s[4] + "|" + s[6]; (towns[k] = towns[k] || []).push(s); });
+Ash.search(document.getElementById("searchBox"), document.getElementById("suggestions"),
+  [...DEPTS.features.map(f => ({ name: f.properties.nom, detail: "département " + f.properties.code, dep: f.properties.code })),
+   ...Object.values(towns).map(l => ({ name: l[0][4], detail: `${l[0][6]} · ${l.length} station${l.length > 1 ? "s" : ""}`, l }))],
+  e => e.dep ? goToDept(e.dep)
+    : map.flyTo([mean(e.l.map(s => s[0])), mean(e.l.map(s => s[1]))], 12, { duration: 0.8 }));
+
+let prevZoom = map.getZoom();
+map.on("zoomend", () => { const z = map.getZoom();
+  if ([7.5, 9, 11].some(t => (z >= t) !== (prevZoom >= t))) draw(); prevZoom = z; });
+draw();
+</script>
+</body>
+</html>

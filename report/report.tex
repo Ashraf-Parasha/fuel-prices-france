@@ -1,0 +1,406 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{report-ash}   % shared report style (black and white, colour in figures)
+\usepackage{pgfplotstable}
+\usepgfplotslibrary{groupplots}
+
+\begin{document}
+\reporttitle{Where Is Fuel Cheapest in France?}
+             {A descriptive reading of the prices displayed at 9,261 filling stations}
+             {}
+
+\begin{keybox}
+\textbf{In brief.} On 1 December 2026, a litre of diesel costs on average €$2.052$ in
+metropolitan France, and E10 unleaded petrol €$1.914$. Diesel is cheapest in \textbf{Finistère}
+(€$1.992$) and, more broadly, in \textbf{Brittany}; it is most expensive in \textbf{Paris} (€$2.226$)
+and in \textbf{Corsica}. The gap between these two extremes is \textbf{23 cents per litre, i.e.\
+€11.72 on a 50-litre tank}. The type of station matters as much as geography: within the same
+département, a supermarket station is \textbf{3.5 cents cheaper} than the local average, and a
+motorway station \textbf{14 cents more expensive}.
+\end{keybox}
+
+%=============================================================
+\section{Research question}
+
+Filling up is one of the few purchases whose price is displayed in large figures at the roadside
+and changes from one station to the next. Everyone has a feeling that they pay more on the motorway
+or in town than at their local supermarket, and that some regions are better off than others. But by
+how much, exactly? And is the gap due to the location or to the type of station?
+
+Since 2007, every French filling station has been required to report its prices to the State, which
+publishes them as open data, free of charge and without registration. For any given day, we
+therefore have the price displayed by almost every station in the country, together with its
+coordinates. This is a rare opportunity to answer an everyday question with exhaustive data rather
+than with a sample.
+
+\begin{keybox}
+\textbf{Question.} Where is fuel cheapest in France, on average? We compare départements, regions
+and four types of station (supermarket, oil company, independent, motorway), and express the gaps in
+euros on a full tank.
+\end{keybox}
+
+This work is deliberately \emph{descriptive}: it does not try to explain prices with an economic
+model, but to measure them properly, rank them and show them on an interactive map. A well-computed
+and well-presented average already answers the question.
+
+%=============================================================
+\section{Definitions}
+
+\begin{defn}{Filling station and price feed}
+A fuel outlet, identified by an official eight-digit number. The \emph{feed} is the file published
+by the French Ministry of the Economy (prix-carburants.gouv.fr, mirrored on data.gouv.fr): for each
+station, its address, latitude, longitude and the latest declared price for each fuel it sells. A
+\emph{daily} version freezes its state every day.
+\end{defn}
+
+\begin{defn}{Diesel, E10, SP95, SP98, E85, LPG}
+The six fuels in the feed. \emph{Diesel} (\emph{gazole} in French) powers diesel engines.
+\emph{SP95-E10} (written E10) is the best-selling unleaded petrol, containing up to 10\% ethanol;
+SP95 and SP98 are conventional unleaded petrols. \emph{E85} (up to 85\% ethanol) and \emph{LPG}
+(liquefied petroleum gas, \emph{GPLc} in French) are much cheaper per litre but reserved for
+suitably equipped vehicles. The study focuses on diesel and E10, the two most widely sold fuels.
+\end{defn}
+
+\begin{defn}{Station type}
+A grouping by brand and location. \emph{Supermarket}: a station attached to a supermarket
+(Leclerc, Intermarché, Carrefour, Système~U, Auchan\dots). \emph{Oil company}: a station of an oil
+company brand or a large network (TotalEnergies, Esso, BP, Shell, Avia\dots). \emph{Independent}: a
+station with no brand or a small brand. \emph{Motorway}: a station located at a motorway service
+area, whatever its brand.
+\end{defn}
+
+\begin{defn}{Mean, median and standard deviation}
+The \emph{mean} is the sum of prices divided by the number of stations. The \emph{median} is the
+price that splits the stations into two equal halves; it is less sensitive to a few extreme prices.
+The \emph{standard deviation} measures the spread of prices around the mean.
+\end{defn}
+
+\begin{defn}{Cents per litre (c€/L) and cost of a full tank}
+Price differences per litre are small, so they are expressed in cents. To make them meaningful,
+they are converted into euros on a 50-litre tank, the size of a compact car's fuel tank.
+\end{defn}
+
+%=============================================================
+\section{Methods}
+
+The processing pipeline consists of three short Python scripts (Figure~\ref{fig:pipeline}):
+\texttt{download.py} retrieves the data and builds a table with one row per station,
+\texttt{fuel\_prices.py} cleans, classifies and computes the means, and \texttt{build\_map.py}
+produces the interactive map.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=0.55cm, >=Stealth, every node/.append style={minimum height=1.45cm}]
+  \node[block, text width=2.55cm] (a) {Official daily\\price feed\\{\footnotesize 9,736 stations}};
+  \node[block, text width=2.55cm, right=of a] (b) {Join with\\coordinates\\and brand};
+  \node[block, text width=2.55cm, right=of b] (c) {Cleaning and\\classification\\into 4 types};
+  \node[block, text width=2.55cm, right=of c] (d) {Means by\\département,\\region, type};
+  \draw[->, thick] (a) -- (b); \draw[->, thick] (b) -- (c); \draw[->, thick] (c) -- (d);
+  \node[block, text width=2.9cm, below=0.9cm of b, fill=colorA!12, draw=colorA, minimum height=1cm]
+       (e) {Interactive\\HTML map (Leaflet)};
+  \node[block, text width=2.7cm, below=0.9cm of d, fill=colorB!12, draw=colorB, minimum height=1cm]
+       (f) {Tables, figures\\and report};
+  \coordinate (bus) at ($(d.south)+(0,-0.45)$);
+  \draw[thick] (d.south) -- (bus);
+  \draw[->, thick, colorA] (bus) -| (e.north);
+  \draw[->, thick, colorB] (bus -| f.north) -- (f.north);
+\end{tikzpicture}
+\caption{Processing pipeline, from the official file to the map and the report.}
+\label{fig:pipeline}
+\end{figure}
+
+\textbf{Data.} We use the daily snapshot of 1 December 2026: a single day, so that all stations are
+compared at the same moment. Since the official server cannot be reached from the computing
+environment, the data are taken from two public mirrors that republish the same feed on GitHub: one
+provides the prices of the last 30 days, the other the coordinates, address and brand of each
+station. Both share the official identifier, which makes the join exact. After the join,
+\textbf{9,261 metropolitan stations} have at least one price for the day.
+
+\textbf{Cleaning.} A few prices are obviously typing errors (an SP95 at €$1.169$, an E85 at
+€$2.25$). Prices outside a plausible range are discarded: €$1.5$ to €$3$ for diesel and unleaded
+petrol, €$0.5$ to €$1.5$ for E85, €$0.6$ to €$1.6$ for LPG. The rule removes 7 values out of nearly
+32,000.
+
+\textbf{Station types.} A station is classified as \emph{motorway} if its address mentions a
+motorway (``A7'', ``autoroute'', ``aire de\dots''); otherwise, its brand places it among
+supermarkets, oil companies or, failing that, independents. This gives 4,884 supermarket stations,
+3,104 oil-company stations, 857 independents and 416 motorway stations.
+
+\textbf{Aggregation.} For each fuel, the mean over stations is computed by département, by region
+and by type. A département enters the ranking only if it has at least 20 stations selling that fuel,
+so that a handful of atypical stations cannot drive the ranking on their own.
+
+\textbf{Map.} The map places each station at its coordinates, coloured according to its price. The
+colours follow the national \emph{septiles}: seven classes each containing the same number of
+stations, from teal (the cheapest seventh) to brick red (the most expensive seventh). A second layer
+colours the départements by their mean price. The fuel and the station types displayed are chosen in
+a side panel; the ranking is recomputed with each choice.
+
+%=============================================================
+\section{Calculations}
+
+Let $p_{i,c}$ denote the price per litre of fuel $c$ displayed by station $i$, and $S_{d,c}$ the set
+of stations in département $d$ that sell $c$, numbering $n_{d,c}$.
+
+\textbf{Mean price of a département.} This is the simple arithmetic mean:
+\begin{equation}
+  \bar p_{d,c} \;=\; \frac{1}{n_{d,c}} \sum_{i \in S_{d,c}} p_{i,c}.
+\end{equation}
+Each station counts once, whatever its sales volume, which the feed does not provide. It is
+therefore the price one \emph{finds} on average in the département, not the price one \emph{pays}
+on average. Means by region and by type are computed in the same way.
+
+\textbf{Gap on a full tank.} The gap between the most and least expensive départements, converted to
+a tank of $V = 50$ litres:
+\begin{equation}
+  \Delta_{\text{tank}} \;=\; V \left( \max_d \bar p_{d,c} - \min_d \bar p_{d,c} \right)
+  \;=\; 50 \times (2.2263 - 1.9919) \;=\; €11.72~\text{for diesel.}
+\end{equation}
+
+\textbf{Gap of a station type ``within the same département''.} Comparing the means of the types
+directly mixes two effects: supermarkets are more numerous in the West, where everything is
+cheaper, and oil-company stations in large cities, where everything is more expensive. To isolate
+the type of station, each station is compared with the mean of \emph{its own} département, and these
+gaps are then averaged over a type $T$:
+\begin{equation}
+  \delta_{T,c} \;=\; \frac{1}{|T|} \sum_{i \in T} \Big( p_{i,c} - \bar p_{d(i),c} \Big),
+\end{equation}
+where $d(i)$ is the département of station $i$. A negative $\delta$ means that the type is cheaper
+than its immediate neighbours.
+
+\textbf{Link between supermarkets and prices.} To describe, without modelling it, the link between
+the share $x_d$ of supermarket stations in a département and its mean price $y_d$, we compute
+Pearson's correlation coefficient over the $D = 95$ ranked départements:
+\begin{equation}
+  r \;=\; \frac{\sum_d (x_d - \bar x)(y_d - \bar y)}
+               {\sqrt{\sum_d (x_d - \bar x)^2}\,\sqrt{\sum_d (y_d - \bar y)^2}} \;=\; -0.80.
+\end{equation}
+It equals $-1$ if the points lie exactly on a descending straight line, and $0$ in the absence of a
+linear relationship.
+
+\textbf{Map septiles.} The boundaries $q_1 < \dots < q_6$ of the colour classes are the prices below
+which $1/7, 2/7, \dots, 6/7$ of the stations lie, respectively. For diesel: $q_1 = €1.96$,
+$q_3 = €2.00$ (almost the median, €$2.019$) and $q_6 = €2.17$.
+
+%=============================================================
+\section{Results}
+
+\subsection{Geography: the West cheaper, Paris and Corsica more expensive}
+
+Figure~\ref{fig:map} shows the mean price by département. For diesel as for E10, Brittany and the
+Pays de la Loire form the cheapest block in the country. At the opposite end, Paris, Hauts-de-Seine
+and Corsica are clearly above the rest. For E10, the centre and the east (Yonne, Doubs, Haut-Rhin,
+Loir-et-Cher) are also more expensive than average. Corsica does not appear on the E10 map: this fuel
+is not sold there.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../figures/departements_map.pdf}
+\caption{Mean price by département on 1 December 2026. Green: cheaper, red: more expensive.
+Separate scales for each fuel.}
+\label{fig:map}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\caption{The five cheapest and the five most expensive départements (at least 20 stations).}
+\label{tab:ranking}
+\small
+\begin{tabular}{@{}llr@{\qquad}llr@{}}
+\toprule
+\multicolumn{3}{c}{\textbf{Diesel}} & \multicolumn{3}{c}{\textbf{E10}} \\
+\cmidrule(r){1-3}\cmidrule(l){4-6}
+ & Département & €/L & & Département & €/L \\
+\midrule
+1 & Finistère (29) & 1.992 & 1 & Finistère (29) & 1.860 \\
+2 & Loire-Atlantique (44) & 1.996 & 2 & Loire-Atlantique (44) & 1.871 \\
+3 & Côtes-d'Armor (22) & 2.002 & 3 & Morbihan (56) & 1.876 \\
+4 & Eure (27) & 2.003 & 4 & Ille-et-Vilaine (35) & 1.876 \\
+5 & Ille-et-Vilaine (35) & 2.007 & 5 & Vendée (85) & 1.878 \\
+\midrule
+91 & Savoie (73) & 2.111 & 89 & Doubs (25) & 1.955 \\
+92 & Hauts-de-Seine (92) & 2.123 & 90 & Loir-et-Cher (41) & 1.955 \\
+93 & Haute-Corse (2B) & 2.180 & 91 & Haut-Rhin (68) & 1.956 \\
+94 & Corse-du-Sud (2A) & 2.190 & 92 & Yonne (89) & 1.956 \\
+95 & Paris (75) & 2.226 & 93 & Paris (75) & 1.982 \\
+\midrule
+\multicolumn{2}{@{}l}{Extreme gap (50 L tank)} & \textbf{€11.72} &
+\multicolumn{2}{l}{Extreme gap (50 L tank)} & \textbf{€6.06} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:ranking} gives the exact ranking. Finistère comes first for both fuels and Paris last
+for both. At regional level (Figure~\ref{fig:regions}), Brittany is the cheapest (€$2.006$ for
+diesel, €$1.873$ for E10). Excluding Corsica, the twelve regions fall within a 6-cent range:
+geography matters, but mostly at the extremes.
+
+\pgfplotstableread[col sep=tab]{data/regions.dat}\regions
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[xbar=0pt, width=0.74\linewidth, height=7.4cm, bar width=5pt,
+  xmin=1.8, xmax=2.22, xlabel={Mean price (€ per litre)},
+  ytick=data, yticklabels from table={\regions}{region},
+  y tick label style={font=\footnotesize}, y dir=reverse, enlarge y limits=0.05,
+  xticklabel style={/pgf/number format/.cd, fixed, precision=2},
+  legend style={at={(0.98,0.03)}, anchor=south east}, grid=major]
+\addplot[fill=colorA, draw=colorA] table[y=i, x=Diesel_mean] {\regions};
+\addplot[fill=colorB, draw=colorB] table[y=i, x=E10_mean] {\regions};
+\legend{Diesel, E10}
+\end{axis}
+\end{tikzpicture}
+\caption{Mean price by region, ranked from the cheapest to the most expensive diesel.
+Corsica has no E10.}
+\label{fig:regions}
+\end{figure}
+
+\subsection{The type of station matters as much as the location}
+
+Figure~\ref{fig:types} compares the four types. Supermarket stations are the cheapest (€$2.011$ for
+diesel), ahead of oil-company stations (€$2.083$), independents (€$2.108$) and motorway stations
+(€$2.194$). Between a supermarket and a motorway station, the average gap reaches 18 cents, i.e.\
+€9.17 per tank of diesel: almost as much as between Finistère and Paris. Supermarket stations are
+also the most homogeneous: the standard deviation of their prices is 6 cents, against 10 to 12 for
+the other types.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.6cm},
+  height=5.6cm, grid=major]
+\nextgroupplot[width=0.44\linewidth, ybar, bar width=9pt, ymin=1.85, ymax=2.22,
+  symbolic x coords={Superm., Oil co., Indep., Motorway}, xtick=data,
+  x tick label style={font=\footnotesize}, ylabel={€ per litre},
+  yticklabel style={/pgf/number format/.cd, fixed, precision=2},
+  legend style={at={(0.03,0.97)}, anchor=north west}, enlarge x limits=0.18,
+  title={\small Mean price by type}]
+\addplot[fill=colorA, draw=colorA] coordinates {(Superm.,2.0105) (Oil co.,2.083) (Indep.,2.1082) (Motorway,2.1938)};
+\addplot[fill=colorB, draw=colorB] coordinates {(Superm.,1.8932) (Oil co.,1.9195) (Indep.,1.9484) (Motorway,2.0497)};
+\legend{Diesel, E10}
+\nextgroupplot[width=0.52\linewidth, xmin=1.88, xmax=2.5, ymin=0,
+  xlabel={Diesel price (€/L)}, ylabel={Share of stations},
+  xticklabel style={/pgf/number format/.cd, fixed, precision=1},
+  yticklabel style={/pgf/number format/.cd, fixed, precision=2},
+  legend style={font=\scriptsize, at={(0.97,0.97)}, anchor=north east},
+  title={\small Distribution of the diesel price}]
+\addplot[const plot, colorA, line width=1.1pt] table[x=x, y=y] {data/hist_supermarket.dat};
+\addplot[const plot, colorE, line width=1.1pt, dashed] table[x=x, y=y] {data/hist_oil.dat};
+\addplot[const plot, colorD, line width=1.1pt, densely dotted] table[x=x, y=y] {data/hist_independent.dat};
+\addplot[const plot, colorB, line width=1.1pt, dashdotted] table[x=x, y=y] {data/hist_motorway.dat};
+\legend{Supermarket, Oil company, Independent, Motorway}
+\end{groupplot}
+\end{tikzpicture}
+\caption{Left, mean price by station type. Right, distribution of diesel prices in 2-cent bins:
+supermarket stations are tightly clustered around €2, motorway stations spread towards high
+prices.}
+\label{fig:types}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\caption{Mean gap to the mean of the station's département, in cents per litre.}
+\label{tab:gaps}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & Supermarket & Oil company & Independent & Motorway \\
+\midrule
+Diesel & $-3.5$ & $+2.5$ & $+4.6$ & $+14.1$ \\
+E10    & $-1.8$ & $+0.4$ & $+3.0$ & $+13.2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:gaps} corrects the comparison for geography by comparing each station with its
+neighbours in the same département. The gaps narrow, but the ranking stays the same: a supermarket
+saves 3.5 cents on diesel, while the motorway costs 14 cents more.
+
+The two effects come together in Figure~\ref{fig:supermarkets}. The larger the share of supermarket
+stations in a département, the lower its mean price ($r = -0.80$). Finistère has 77\%, Paris 5\% and
+Corsica none in our data. A good part of the ``geography'' of prices therefore reflects the local
+composition of the station network, although this does not prove that it is the only cause.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.62\linewidth, height=6cm, xlabel={Share of supermarket stations in the département},
+  ylabel={Mean diesel price (€/L)}, xmin=-0.03, xmax=0.85, ymin=1.97, ymax=2.24,
+  xticklabel={\pgfmathparse{100*\tick}\pgfmathprintnumber[fixed,precision=0]{\pgfmathresult}\%},
+  yticklabel style={/pgf/number format/.cd, fixed, precision=2}]
+\addplot[scatter dots] table[x=supermarket_share, y=Diesel_mean] {data/supermarket_price.dat};
+\node[font=\scriptsize, anchor=west] at (axis cs:0.06,2.226) {Paris};
+\node[font=\scriptsize, anchor=west] at (axis cs:0.015,2.185) {Corsica};
+\node[font=\scriptsize, anchor=south] at (axis cs:0.768,1.995) {Finistère};
+\end{axis}
+\end{tikzpicture}
+\caption{Each dot is a département. Correlation coefficient $r = -0.80$.}
+\label{fig:supermarkets}
+\end{figure}
+
+\subsection{A snapshot in a month of falling prices}
+
+The ranking is a snapshot of a single day. Figure~\ref{fig:history} places this day in the context
+of the previous 30: in November 2026, the national mean price fell by 21 cents for diesel (from
+€$2.26$ to €$2.05$) and by 18 cents for E10. The national fall over one month is of the same order as
+the gap between the extreme départements: \emph{when} you fill up matters as much as \emph{where}.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.78\linewidth, height=5.2cm, cycle list name=palette, ylabel={€ per litre},
+  xmin=0, xmax=28, xtick={0,7,14,21,28},
+  xticklabels={3 Nov., 10 Nov., 17 Nov., 24 Nov., 1 Dec.},
+  yticklabel style={/pgf/number format/.cd, fixed, precision=2},
+  legend style={at={(0.98,0.97)}, anchor=north east}]
+\addplot+[mark=none] table[x=day, y=Diesel] {data/history.dat};
+\addplot+[mark=none] table[x=day, y=E10] {data/history.dat};
+\legend{Diesel, E10}
+\end{axis}
+\end{tikzpicture}
+\caption{Daily national mean price over the 30 days preceding the reading.}
+\label{fig:history}
+\end{figure}
+
+%=============================================================
+\section{Conclusion and limitations}
+
+\begin{keybox}
+\textbf{Answer.} Fuel is cheapest in the West, first and foremost in Finistère (€$1.992$ for
+diesel, €$1.860$ for E10). It is most expensive in Paris and Corsica. The extreme gap is 23 cents per
+litre for diesel (€11.72 per tank) and 12 cents for E10 (€6). Wherever you are, the first way to save
+is to choose a supermarket station and avoid the motorway: an average gap of 18 cents between the
+two types, €9 per tank.
+\end{keybox}
+
+These figures are reliable to the nearest cent, but they rest on data with blind spots that should be
+kept in mind.
+
+\begin{itemize}
+  \item \textbf{Not all fuels are reported everywhere.} Diesel is displayed by 99\% of stations,
+    E10 by 79\%, SP98 by 80\%, but E85 by 41\%, SP95 by 29\% and LPG by 16\%. The means for the
+    latter cover particular subsets of stations and cannot be compared from one fuel to another.
+    Only 122 stations report all six fuels.
+  \item \textbf{A displayed price is not a price paid.} The mean counts each station once, without
+    accounting for sales volumes, which the feed does not publish. Supermarket stations, which sell
+    a lot, would weigh more in a weighted mean, and the price actually paid on average is probably
+    lower than our figures.
+  \item \textbf{A single day.} Prices change every day, and by more than 20 cents this month. The
+    ranking of départements is stable over a few days, but price levels are not.
+  \item \textbf{Reconstructed station types.} The official feed provides neither the brand nor,
+    reliably in our mirrors, motorway status. The brand comes from a third-party mirror and is
+    missing for 667 stations, classified as independent for lack of better information. Motorway
+    stations are identified from the address: a few expressway service areas may have been included,
+    and a few poorly addressed motorway stations may have been missed.
+  \item \textbf{Coverage.} The overseas départements, where prices are regulated, are not included
+    in the data used. 372 stations with a price on 1 December could not be geolocated (recent
+    stations missing from the coordinates mirror) and are excluded, i.e.\ 4\% of the network.
+  \item \textbf{Description is not explanation.} The correlation of $-0.80$ between the share of
+    supermarket stations and price describes a trend; it isolates neither the role of competition nor
+    that of transport costs, rents or local taxation. That is the job of a model, deliberately left
+    outside the scope of this study.
+\end{itemize}
+
+Natural extensions: rerun the analysis every day to track the stability of the ranking, and weight
+the means by an estimate of sales volumes.
+
+\end{document}
