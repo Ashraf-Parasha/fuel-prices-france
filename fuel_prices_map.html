@@ -876,7 +876,7 @@ button, input { font:inherit; color:inherit; }
 const Ash = (() => {
   const num = (x, n = 1) => x.toLocaleString("en-GB", { minimumFractionDigits: n, maximumFractionDigits: n });
 
-  // Vector base layer (départements) under the tiles: without a network, France is still drawn.
+  // Vector base layer (departments) under the tiles: without a network, France is still drawn.
   // With a network, the Esri basemap covers it and its place names are drawn above the data.
   function map(id, outlines, attribution) {
     const c = L.map(id, { preferCanvas: true, zoomControl: false, minZoom: innerWidth > 820 ? 5 : 4, maxZoom: 14,
@@ -962,18 +962,18 @@ const Ash = (() => {
     <div class="surtitre">Pump prices · Metropolitan France</div>
     <h1>Where is fuel cheapest?</h1>
     <p class="chapo">Prices displayed by <span id="nStations"></span> filling stations, official reading of
-      <span id="date"></span>. Hover over the map to read a price, click for the details of a station or a département.</p>
+      <span id="date"></span>. Hover over the map to read a price, click for the details of a station or a department.</p>
   </div>
   <div class="chiffres">
     <div class="chiffre"><div class="val" id="natMean"></div><div class="lib">mean price per litre, <span id="fuelLabel"></span></div></div>
-    <div class="chiffre"><div class="val" id="tankGap"></div><div class="lib">difference on a 50&nbsp;L tank between the extreme départements</div></div>
+    <div class="chiffre"><div class="val" id="tankGap"></div><div class="lib">difference on a 50&nbsp;L tank between the extreme departments</div></div>
   </div>
 </header>
 
 <main class="grille">
   <aside class="colonne gauche" aria-label="Settings and legend">
     <div class="recherche">
-      <input id="searchBox" type="search" placeholder="Town or département…" autocomplete="off" aria-label="Search">
+      <input id="searchBox" type="search" placeholder="Town or department…" autocomplete="off" aria-label="Search">
       <div class="suggestions" id="suggestions"></div>
     </div>
 
@@ -985,7 +985,7 @@ const Ash = (() => {
         <h3>Display</h3>
         <div class="segments" id="viewChoice">
           <button data-v="stations" class="actif">Stations</button>
-          <button data-v="departements">Départements</button>
+          <button data-v="departements">Departments</button>
         </div>
         <h3>Station types</h3>
         <div class="cases" id="typeChoice"></div>
@@ -1005,10 +1005,10 @@ const Ash = (() => {
       <div class="corps lecture">
         <p><b>Each dot is a station.</b> Its colour places its price relative to all stations in France for
           the selected fuel: teal for the cheapest, grey around the median, brick red for the most expensive.</p>
-        <p><b>The "Départements" view</b> colours each département by the mean price of its displayed stations.
+        <p><b>The "Departments" view</b> colours each department by the mean price of its displayed stations.
           Unticking a station type recomputes the means and the ranking.</p>
         <p><b>The differences are real but modest:</b> a few cents per litre, i.e. around ten euros on a full
-          tank between the extreme départements. Supermarkets pull prices down, motorways push them up.</p>
+          tank between the extreme departments. Supermarkets pull prices down, motorways push them up.</p>
       </div>
     </details>
   </aside>
@@ -1017,14 +1017,14 @@ const Ash = (() => {
 
   <aside class="colonne droite" aria-label="Rankings">
     <details class="bloc" open>
-      <summary><span class="num">4</span><span class="t">Ranking of départements</span></summary>
+      <summary><span class="num">4</span><span class="t">Ranking of departments</span></summary>
       <div class="corps">
         <div class="sous" id="rankingSubtitle"></div>
         <h3>Cheapest</h3>
         <table class="classement" id="top"></table>
         <h3>Most expensive</h3>
         <table class="classement" id="bottom"></table>
-        <div class="note">Départements with at least 20 stations selling this fuel.
+        <div class="note">Departments with at least 20 stations selling this fuel.
           Click on a row to centre the map.</div>
       </div>
     </details>
@@ -1091,7 +1091,7 @@ function stationPopup(s) {
       <div class="doux">${tidy(s[5])}, ${s[4]} (${s[6]}) · ${TYPES[s[2]]}</div></div>
     <div class="fenetre-corps"><table><tr class="entete"><td>Fuel</td><td class="r">Price per litre</td></tr>${rows}</table>
       <div class="pied-fenetre">${FUELS[state.fuel]}: ${deptGap(s)} relative to the mean of
-      ${DEPT_NAMES[s[6]] ? "the " + DEPT_NAMES[s[6]] + " département" : "the département"}.</div></div>`;
+      ${DEPT_NAMES[s[6]] ? "the " + DEPT_NAMES[s[6]] + " department" : "the department"}.</div></div>`;
 }
 
 const popupOptions = () => ({ autoPanPadding: [20, 20], maxWidth: 320 });
@@ -1101,27 +1101,27 @@ function draw() {
   const visible = STATIONS.filter(s => s[c] != null && state.types.has(s[2]));
   const all = STATIONS.filter(s => s[c] != null).map(s => s[c]).sort((a, b) => a - b);
 
-  // Means by département
+  // Means by department
   const byDept = {};
   visible.forEach(s => (byDept[s[6]] = byDept[s[6]] || []).push(s[c]));
   const means = Object.entries(byDept).map(([d, v]) => [d, mean(v), v.length]);
   deptMean = Object.fromEntries(means.map(([d, m, n]) => [d, [m, n]]));
   const ranked = means.filter(x => x[2] >= 20).sort((a, b) => a[1] - b[1]);
-  // Equal-count classes: over stations, or over département means in the "départements" view
+  // Equal-count classes: over stations, or over department means in the "departments" view
   const ref = state.view === "stations" ? all : means.map(x => x[1]).sort((a, b) => a - b);
   breaks = [1, 2, 3, 4, 5, 6].map(k => ref[Math.floor(k * ref.length / 7)]);
 
   // Legend and key figures
   Ash.legend(document.getElementById("legend"), {
-    colours: COLOURS, unit: state.view === "stations" ? `${FUELS[state.fuel]}, price per litre in euros` : `${FUELS[state.fuel]}, mean price per litre by département, in euros`,
+    colours: COLOURS, unit: state.view === "stations" ? `${FUELS[state.fuel]}, price per litre in euros` : `${FUELS[state.fuel]}, mean price per litre by department, in euros`,
     breaks: breaks.map(x => num(x, 2)),
     poles: ["◀ cheaper", "more expensive ▶"], none: state.view === "departements" ? "no station displayed" : null });
   document.getElementById("legendNote").textContent = state.view === "stations"
     ? "Seven equal-count classes computed over all stations in France: each colour groups one seventh of the prices. Grey corresponds to prices close to the median."
-    : "Seven equal-count classes over the département means: each colour groups one seventh of the départements.";
+    : "Seven equal-count classes over the department means: each colour groups one seventh of the departments.";
   const v = visible.map(s => s[c]);
   document.getElementById("natMean").innerHTML = v.length ? `<small>€</small>${num(mean(v), 3)}` : "–";
-  document.getElementById("settingsSummary").textContent = `${FUELS[state.fuel]} · ${state.view === "stations" ? "stations" : "départements"}`;
+  document.getElementById("settingsSummary").textContent = `${FUELS[state.fuel]} · ${state.view === "stations" ? "stations" : "departments"}`;
   document.getElementById("fuelLabel").textContent = `${FUELS[state.fuel]}, ${v.length.toLocaleString("en-GB")} stations`;
   document.getElementById("tankGap").innerHTML = ranked.length > 1
     ? `<small>€</small>${num(50 * (ranked[ranked.length - 1][1] - ranked[0][1]), 2)}` : "–";
@@ -1141,7 +1141,7 @@ function draw() {
     });
   }
 
-  // Départements: filled in the "départements" view, plain outlines otherwise
+  // Departments: filled in the "departments" view, plain outlines otherwise
   if (deptLayer) map.removeLayer(deptLayer);
   const deptStyle = f => { const m = deptMean[f.properties.code];
     return state.view === "departements"
@@ -1193,11 +1193,11 @@ document.getElementById("typeChoice").innerHTML = TYPES.map((t, i) =>
 document.querySelectorAll("#typeChoice input").forEach(x => x.onchange = () => {
   x.checked ? state.types.add(+x.dataset.i) : state.types.delete(+x.dataset.i); draw(); });
 
-// Search: towns (centre of their stations) and départements
+// Search: towns (centre of their stations) and departments
 const towns = {};
 STATIONS.forEach(s => { const k = s[4] + "|" + s[6]; (towns[k] = towns[k] || []).push(s); });
 Ash.search(document.getElementById("searchBox"), document.getElementById("suggestions"),
-  [...DEPTS.features.map(f => ({ name: f.properties.nom, detail: "département " + f.properties.code, dep: f.properties.code })),
+  [...DEPTS.features.map(f => ({ name: f.properties.nom, detail: "department " + f.properties.code, dep: f.properties.code })),
    ...Object.values(towns).map(l => ({ name: l[0][4], detail: `${l[0][6]} · ${l.length} station${l.length > 1 ? "s" : ""}`, l }))],
   e => e.dep ? goToDept(e.dep)
     : map.flyTo([mean(e.l.map(s => s[0])), mean(e.l.map(s => s[1]))], 12, { duration: 0.8 }));

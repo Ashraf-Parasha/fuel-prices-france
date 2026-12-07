@@ -1,6 +1,6 @@
 """Step 3: self-contained interactive map (a single HTML file, Leaflet embedded).
 
-Each station is a dot coloured by its price; a second layer colours the départements by
+Each station is a dot coloured by its price; a second layer colours the departments by
 mean price. The fuel and the station types are chosen in the side panel.
 Run after fuel_prices.py.
 """
