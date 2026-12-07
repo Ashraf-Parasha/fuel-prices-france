@@ -1,6 +1,6 @@
 # Where is fuel cheapest in France?
 
-**Interactive map of pump prices at 9,261 filling stations, and what explains the gaps between départements.**
+**Interactive map of pump prices at 9,261 filling stations, and what explains the gaps between departments.**
 Descriptive data science · open data · web mapping · Python, pandas, GeoPandas, Leaflet
 
 [![Preview of the interactive map](docs/map_preview.png)](https://ashraf-parasha.github.io/fuel-prices-france/fuel_prices_map.html)
@@ -14,10 +14,10 @@ best price, and what explains these gaps: the region, the type of station, compe
 
 ## One-line answer
 
-Finistère is the cheapest département (diesel €1.992), Paris the most expensive (€2.226), i.e. **an €11.72 gap on a
-50 L tank**. The type of station matters as much as geography: within the same département, a supermarket station is
+Finistère is the cheapest department (diesel €1.992), Paris the most expensive (€2.226), i.e. **an €11.72 gap on a
+50 L tank**. The type of station matters as much as geography: within the same department, a supermarket station is
 3.5 c€/L cheaper than the local average, a motorway station 14 c€/L more expensive, and the more supermarket stations a
-département has, the cheaper it is (r = −0.80).
+department has, the cheaper it is (r = −0.80).
 
 ## Data and sources
 
@@ -28,16 +28,16 @@ Official reading of **1 December 2026**, 9,261 stations in metropolitan France.
   which republishes 30 days of this feed.
 - **Coordinates, addresses and brands**: public mirror [Lingelo/fuel-radar](https://github.com/Lingelo/fuel-radar),
   joined on the official station identifier.
-- **Département outlines**: [gregoiredavid/france-geojson](https://github.com/gregoiredavid/france-geojson).
+- **Department outlines**: [gregoiredavid/france-geojson](https://github.com/gregoiredavid/france-geojson).
 - **Leaflet 1.9.4** (BSD-2, `vendor/`), basemap © Esri, © OpenStreetMap, Inter font (SIL OFL 1.1, `style/`).
 
 ## Method
 
 1. **Cleaning and join** of prices and stations, outlier checks, classification of stations into four types
    (supermarket, oil company, independent, motorway).
-2. **Means** by département, region and type, for the six fuels (diesel, E10, SP95, SP98, E85, LPG).
-3. **Effect of station type within the same département**: gap between each station and the mean of its département.
-4. **Self-contained interactive map**: a single HTML file, map of stations or départements, choice of fuel and station
+2. **Means** by department, region and type, for the six fuels (diesel, E10, SP95, SP98, E85, LPG).
+3. **Effect of station type within the same department**: gap between each station and the mean of its department.
+4. **Self-contained interactive map**: a single HTML file, map of stations or departments, choice of fuel and station
    types, ranking recomputed on the fly, town search, detailed popup on click, mobile layout.
 
 ## Results
@@ -45,12 +45,12 @@ Official reading of **1 December 2026**, 9,261 stations in metropolitan France.
 | | Diesel | E10 |
 |---|---|---|
 | National mean | €2.052 | €1.914 |
-| Cheapest département | Finistère, €1.992 | Finistère, €1.860 |
-| Most expensive département | Paris, €2.226 | Paris, €1.982 |
+| Cheapest department | Finistère, €1.992 | Finistère, €1.860 |
+| Most expensive department | Paris, €2.226 | Paris, €1.982 |
 | Gap on a 50 L tank | **€11.72** | €6.06 |
 | Supermarket / motorway | €2.011 / €2.194 | €1.893 / €2.050 |
 
-![Mean diesel price by département](figures/departements_map.png)
+![Mean diesel price by department](figures/departements_map.png)
 
 ## Limitations
 
@@ -58,7 +58,7 @@ Official reading of **1 December 2026**, 9,261 stations in metropolitan France.
 - Means not weighted by sales volumes (not published): displayed price, not price paid.
 - A single day, in a month when diesel fell by 21 c€/L.
 - Reconstructed station types: brand missing for 667 stations, motorway identified from the address.
-- Overseas départements absent; 372 stations without coordinates (4% of the network).
+- Overseas departments absent; 372 stations without coordinates (4% of the network).
 
 ## Reproduce
 
