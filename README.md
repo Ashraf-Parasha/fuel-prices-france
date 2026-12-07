@@ -29,7 +29,7 @@ Official reading of **1 December 2026**, 9,261 stations in metropolitan France.
 - **Coordinates, addresses and brands**: public mirror [Lingelo/fuel-radar](https://github.com/Lingelo/fuel-radar),
   joined on the official station identifier.
 - **Département outlines**: [gregoiredavid/france-geojson](https://github.com/gregoiredavid/france-geojson).
-- **Leaflet 1.9.4** (BSD-2, `vendor/`), basemap © OpenStreetMap © CARTO, Inter font (SIL OFL 1.1, `style/`).
+- **Leaflet 1.9.4** (BSD-2, `vendor/`), basemap © Esri, © OpenStreetMap, Inter font (SIL OFL 1.1, `style/`).
 
 ## Method
 
