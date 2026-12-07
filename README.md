@@ -3,9 +3,9 @@
 **Interactive map of pump prices at 9,261 filling stations, and what explains the gaps between départements.**
 Descriptive data science · open data · web mapping · Python, pandas, GeoPandas, Leaflet
 
-[![Preview of the interactive map](docs/map_preview.png)](https://ashraf-parasha.github.io/prix-carburants-en/fuel_prices_map.html)
+[![Preview of the interactive map](docs/map_preview.png)](https://ashraf-parasha.github.io/fuel-prices-france/fuel_prices_map.html)
 
-🗺️ [Open the interactive map](https://ashraf-parasha.github.io/prix-carburants-en/fuel_prices_map.html) · 📄 [PDF report (7 pages)](fuel_prices_report.pdf) · 🇫🇷 [French version of this project](https://github.com/Ashraf-Parasha/prix-carburants)
+🗺️ [Open the interactive map](https://ashraf-parasha.github.io/fuel-prices-france/fuel_prices_map.html) · 📄 [PDF report (7 pages)](fuel_prices_report.pdf) · 🇫🇷 [French version of this project](https://github.com/Ashraf-Parasha/prix-carburants)
 
 ## Research question
 
