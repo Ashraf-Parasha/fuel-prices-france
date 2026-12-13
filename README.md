@@ -50,6 +50,8 @@ Official reading of **1 December 2026**, 9,261 stations in metropolitan France.
 | Gap on a 50 L tank | **€11.72** | €6.06 |
 | Supermarket / motorway | €2.011 / €2.194 | €1.893 / €2.050 |
 
+Of the 9,261 stations in the snapshot, 9,148 reported a diesel price. The 50 L differences are calculated before rounding the displayed department means to three decimal places.
+
 ![Mean diesel price by department](figures/departements_map.png)
 
 ## Limitations
