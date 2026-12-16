@@ -26,11 +26,7 @@ and changes from one station to the next. Everyone has a feeling that they pay m
 or in town than at their local supermarket, and that some regions are better off than others. But by
 how much, exactly? And is the gap due to the location or to the type of station?
 
-Since 2007, every French filling station has been required to report its prices to the State, which
-publishes them as open data, free of charge and without registration. For any given day, we
-therefore have the price displayed by almost every station in the country, together with its
-coordinates. This is a rare opportunity to answer an everyday question with exhaustive data rather
-than with a sample.
+French filling stations selling at least 500~m$^3$ of fuel a year must report prices. The Ministry of the Economy publishes the data. The analysis covers stations that could be matched to the location file (see the \href{https://www.prix-carburants.gouv.fr/rubrique/faq/}{ministry’s FAQ}).
 
 \begin{keybox}
 \textbf{Question.} Where is fuel cheapest in France, on average? We compare départements, regions
@@ -46,7 +42,7 @@ and well-presented average already answers the question.
 \section{Definitions}
 
 \begin{defn}{Filling station and price feed}
-A fuel outlet, identified by an official eight-digit number. The \emph{feed} is the file published
+A fuel outlet, identified by an official identifier. The \emph{feed} is the file published
 by the French Ministry of the Economy (prix-carburants.gouv.fr, mirrored on data.gouv.fr): for each
 station, its address, latitude, longitude and the latest declared price for each fuel it sells. A
 \emph{daily} version freezes its state every day.
@@ -90,7 +86,7 @@ produces the interactive map.
 \begin{figure}[h]
 \centering
 \begin{tikzpicture}[node distance=0.55cm, >=Stealth, every node/.append style={minimum height=1.45cm}]
-  \node[block, text width=2.55cm] (a) {Official daily\\price feed\\{\footnotesize 9,736 stations}};
+  \node[block, text width=2.55cm] (a) {Official daily\\price feed\\{\footnotesize 9,633 stations}};
   \node[block, text width=2.55cm, right=of a] (b) {Join with\\coordinates\\and brand};
   \node[block, text width=2.55cm, right=of b] (c) {Cleaning and\\classification\\into 4 types};
   \node[block, text width=2.55cm, right=of c] (d) {Means by\\département,\\region, type};
@@ -108,12 +104,7 @@ produces the interactive map.
 \label{fig:pipeline}
 \end{figure}
 
-\textbf{Data.} We use the daily snapshot of 1 December 2026: a single day, so that all stations are
-compared at the same moment. Since the official server cannot be reached from the computing
-environment, the data are taken from two public mirrors that republish the same feed on GitHub: one
-provides the prices of the last 30 days, the other the coordinates, address and brand of each
-station. Both share the official identifier, which makes the join exact. After the join,
-\textbf{9,261 metropolitan stations} have at least one price for the day.
+\textbf{Data.} The \href{https://donnees.roulez-eco.fr/opendata/jour/20261201}{official file for 1 December 2026} contains 9,633 stations reporting at least one price. The two public mirrors provide prices and station details. Matching by station ID retains \textbf{9,261 stations}. All 31,934 prices retained after cleaning match the official file.
 
 \textbf{Cleaning.} A few prices are obviously typing errors (an SP95 at \text{\texteuro{}}$1.169$, an E85 at
 \text{\texteuro{}}$2.25$). Prices outside a plausible range are discarded: \text{\texteuro{}}$1.5$ to \text{\texteuro{}}$3$ for diesel and unleaded
@@ -339,10 +330,7 @@ composition of the station network, although this does not prove that it is the 
 
 \subsection{A snapshot in a month of falling prices}
 
-The ranking is a snapshot of a single day. Figure~\ref{fig:history} places this day in the context
-of the previous 30: in November 2026, the national mean price fell by 21 cents for diesel (from
-\text{\texteuro{}}$2.26$ to \text{\texteuro{}}$2.05$) and by 18 cents for E10. The national fall over one month is of the same order as
-the gap between the extreme départements: \emph{when} you fill up matters as much as \emph{where}.
+Figure~\ref{fig:history} covers 29 daily observations from 3 November to 1 December 2026 inclusive. The national average fell by 21 cents for diesel and 18 cents for E10. The four-week diesel price change was close to the gap between the most and least expensive départements.
 
 \begin{figure}[h]
 \centering
@@ -357,7 +345,7 @@ the gap between the extreme départements: \emph{when} you fill up matters as mu
 \legend{Diesel, E10}
 \end{axis}
 \end{tikzpicture}
-\caption{Daily national mean price over the 30 days preceding the reading.}
+\caption{Daily national mean price from 3 November to 1 December 2026.}
 \label{fig:history}
 \end{figure}
 
@@ -372,8 +360,8 @@ is to choose a supermarket station and avoid the motorway: an average gap of 18 
 two types, \text{\texteuro{}}9 per tank.
 \end{keybox}
 
-These figures are reliable to the nearest cent, but they rest on data with blind spots that should be
-kept in mind.
+\clearpage
+\subsection*{Coverage and interpretation}
 
 \begin{itemize}
   \item \textbf{Not all fuels are reported everywhere.} Diesel is displayed by 99\% of stations,
@@ -392,8 +380,7 @@ kept in mind.
     stations are identified from the address: a few expressway service areas may have been included,
     and a few poorly addressed motorway stations may have been missed.
   \item \textbf{Coverage.} The overseas départements, where prices are regulated, are not included
-    in the data used. 372 stations with a price on 1 December could not be geolocated (recent
-    stations missing from the coordinates mirror) and are excluded, i.e.\ 4\% of the network.
+    in the data used. The join excludes 372 stations. Including them via the official postcodes changes the Paris--Finistère gap for 50 litres of diesel from \texteuro{}11.72 to \texteuro{}11.53.
   \item \textbf{Description is not explanation.} The correlation of $-0.80$ between the share of
     supermarket stations and price describes a trend; it isolates neither the role of competition nor
     that of transport costs, rents or local taxation. That is the job of a model, deliberately left

@@ -25,11 +25,13 @@ Official reading of **1 December 2026**, 9,261 stations in metropolitan France.
 
 - **Prices**: official daily feed of prix-carburants.gouv.fr (French Ministry of the Economy, open licence),
   retrieved via the public mirror [jlicois/plein-moins-cher-data](https://github.com/jlicois/plein-moins-cher-data),
-  which republishes 30 days of this feed.
+  covering 29 days from 3 November to 1 December 2026.
 - **Coordinates, addresses and brands**: public mirror [Lingelo/fuel-radar](https://github.com/Lingelo/fuel-radar),
   joined on the official station identifier.
 - **Department outlines**: [gregoiredavid/france-geojson](https://github.com/gregoiredavid/france-geojson).
 - **Leaflet 1.9.4** (BSD-2, `vendor/`), basemap © Esri, © OpenStreetMap, Inter font (SIL OFL 1.1, `style/`).
+
+The [official 1 December file](https://donnees.roulez-eco.fr/opendata/jour/20261201) lists 9,633 stations with a price. All 31,934 prices retained after matching and cleaning agree with that file. Including the 372 unmatched stations using official postcodes gives a Paris–Finistère gap of €11.53 for 50 litres of diesel, compared with €11.72 in the mapped sample.
 
 ## Method
 
@@ -60,7 +62,7 @@ Of the 9,261 stations in the snapshot, 9,148 reported a diesel price. The 50 L d
 - Means not weighted by sales volumes (not published): displayed price, not price paid.
 - A single day, in a month when diesel fell by 21 c€/L.
 - Reconstructed station types: brand missing for 667 stations, motorway identified from the address.
-- Overseas departments absent; 372 stations without coordinates (4% of the network).
+- Overseas departments absent; 372 stations absent from the location join (4% of the network).
 
 ## Reproduce
 

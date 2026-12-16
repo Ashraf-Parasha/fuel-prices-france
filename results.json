@@ -1,4 +1,6 @@
 {
+ "observation_days": 29,
+ "start_date": "2026-11-03",
  "reading_date": "2026-12-01",
  "stations": 9261,
  "stations_by_type": {
@@ -158,7 +160,7 @@
    "75",
    2.9
   ],
-  "change_30d": -0.2104
+  "change_over_period": -0.2104
  },
  "E10": {
   "cheapest_dept": [
@@ -253,7 +255,7 @@
    "83",
    2.59
   ],
-  "change_30d": -0.183
+  "change_over_period": -0.183
  },
  "correlation_supermarket_diesel": -0.796
 }

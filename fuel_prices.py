@@ -94,7 +94,10 @@ def main():
         df[f"gap_{c}"] = df[c] - df.groupby("dept")[c].transform("mean")
     gap_type = df.groupby("type")[[f"gap_{c}" for c in MAIN]].mean().round(4)
 
-    res = dict(reading_date=str(hist.date.max().date()), stations=n,
+    hist = hist.sort_values("date")
+    assert hist.date.is_unique and not hist.empty
+    res = dict(observation_days=len(hist), start_date=str(hist.date.min().date()),
+               reading_date=str(hist.date.max().date()), stations=n,
                stations_by_type=df.type.value_counts().to_dict(), national=nat,
                type_gap_same_departement=gap_type.to_dict())
     for c in MAIN:
@@ -112,7 +115,7 @@ def main():
             types=typ[f"{c}_mean"].to_dict(),
             station_min=df.loc[df[c].idxmin(), ["brand", "town", "dept", c]].tolist(),
             station_max=df.loc[df[c].idxmax(), ["brand", "town", "dept", c]].tolist(),
-            change_30d=round(hist[c].iloc[-1] - hist[c].iloc[0], 4),
+            change_over_period=round(hist[c].iloc[-1] - hist[c].iloc[0], 4),
         )
 
     # .dat files for pgfplots

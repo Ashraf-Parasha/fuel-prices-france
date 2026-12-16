@@ -3,7 +3,7 @@
 Official source: the daily fuel-price feed (prix-carburants.gouv.fr, published on
 data.gouv.fr). The working environment cannot reach data.gouv.fr directly, so the data
 are fetched from two public GitHub mirrors that republish this feed:
-  - prices: jlicois/plein-moins-cher-data, 30 days of daily readings per station;
+  - prices: jlicois/plein-moins-cher-data, daily readings per station;
   - stations: Lingelo/fuel-radar, coordinates, address and brand of each station.
 Both share the official station identifier, which allows the join.
 """
@@ -44,7 +44,7 @@ def main():
     day = max(r[-1][0] for s in prices.values() for r in s.values())  # latest published reading
     print("Latest reading:", dt.datetime.fromtimestamp(day, dt.timezone.utc).date())
 
-    # National 30-day series (simple mean over stations, by fuel and by day)
+    # National daily series (simple mean over stations, by fuel and by day)
     series = [(t, c, p) for s in prices.values() for c, r in s.items() for t, p in r]
     series = pd.DataFrame(series, columns=["t", "fuel", "price"])
     series = series[series.fuel.isin(FUELS) & series.price.between(0.3, 4)]
